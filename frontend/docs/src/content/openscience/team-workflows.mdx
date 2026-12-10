@@ -1,0 +1,63 @@
+---
+title: "Share and hand off research"
+description: "Package files, instructions, and results so another person can continue the work."
+---
+
+OpenScience projects can produce a self-contained research handoff: inputs the recipient may access, scripts, results, instructions, and a clear account of what remains. A shared funding workspace and a shared research folder are different things.
+
+For shared billing, members, and workspace keys, use the [account workspace guides](https://docs.syntheticsciences.ai/#/account/workspaces). Private Graphs in the dashboard are separate from local OpenScience projects; see [Graphs](https://docs.syntheticsciences.ai/#/account/graphs). The retired Atlas package is not required to use OpenScience.
+
+## Prepare a handoff package
+
+```text
+Prepare a handoff for this analysis. Include a README with the objective,
+input requirements, setup, exact reproduction command, output paths,
+completed checks, and known limitations. Include a methods note and the
+final tables and figures. Do not include credentials or restricted data.
+```
+
+Keep large or restricted datasets in their appropriate storage and document how an authorized recipient obtains them. Do not assume a conversation export includes the data.
+
+## Preserve project conventions
+
+Share [AGENTS.md](/openscience/instructions), relevant project commands, and reviewed skills with the code. Pin dependency and procedure revisions when the analysis needs to be repeated exactly.
+
+Each person should configure their own model and service access unless the account workspace explicitly supplies a shared connection. Avoid committing personal keys or device-specific absolute paths into a shared setup.
+
+## Export the conversation separately
+
+```bash
+openscience session list
+openscience export <session-id> > session.json
+```
+
+Review the export before sharing because the conversation can contain project material and tool outputs. The recipient can use [session import](/openscience/sessions), but still needs the project files and their own available tools and accounts.
+
+## Share completed Results
+
+Download a reviewed Result or share the corresponding project files through your normal collaboration tools. Include captions, definitions, units, and source references so the output is meaningful outside the original conversation.
+
+Open a saved Result and choose **Share**. Select the immutable version, edit the public answer and add any methods or source references you want the recipient to see. You can select saved PNG figures and edit their captions. **Preview shared Result** shows the exact content of the publication. Choose **Create share link** to publish that preview. Anyone with the link can read the snapshot while the service is running. Saving a new version keeps the published snapshot pinned.
+
+Open **Share → Active links → Revoke** to stop future requests for the page and its figures. Trashing the source Result also revokes its links. A recipient who downloaded a copy can retain it.
+
+A loopback link opens on the publishing device. For recipients on other devices, the operator of a reachable runtime can configure `OPENSCIENCE_RESULT_SHARE_ORIGIN` to its HTTPS publication origin and route only `/shared/results/` from that origin to the runtime. Keep the normal workspace API private. Disable access logging of these bearer URLs at the proxy. Local-only use needs no deployment.
+
+## Continue in a fresh conversation
+
+```text
+Read README.md and methods/handoff.md. Verify the required files and
+available tools, summarize the completed work, and identify the first
+remaining step. Do not rerun the full experiment until the setup check
+and small reproduction test pass.
+```
+
+For long work in the same project, use [Context and handoffs](/openscience/context). For team-paid model access, see [Ace and your account](/openscience/ace).
+
+## Review a conversation together
+
+Open the session’s actions menu and choose **Review with others**. Select the visible research or assistant messages that a participant should see, give the review a title and save the selection. Each save creates a numbered revision. Current participants see the new selection when they reload. Tool logs, reasoning, files and unselected conversations stay private.
+
+Create an invitation for a named participant with **View** or **View and comment** permission and an expiry of one to thirty days. Send the generated link privately. It authorizes its holder to act as the named participant. Comments record that invitation and the reviewed revision. The owner can refresh comments and revoke a single invitation. Deleting the session withdraws its review and invitations.
+
+For external recipients, route only `/shared/reviews/` through the configured HTTPS publication origin described above. Comments use an ordinary browser form. The external recipient does not need a workspace credential.

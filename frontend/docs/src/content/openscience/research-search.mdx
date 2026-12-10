@@ -1,0 +1,97 @@
+---
+title: "Research search"
+description: "Find web and scholarly material, apply source filters, and inspect what a search actually returned."
+---
+
+Use research search to discover material across the web. Use a known URL when you already have the source, and a scientific database when you need structured records, accession identifiers, or a supported download format.
+
+Open **Customize → Models → Research and web search** to see the active route. **Refresh status** checks configuration. **Test live access** asks before running one small search on that route. The **Search provider** selector can use a personal Parallel or Firecrawl account, or the selected Ace workspace. **Automatic** preserves the existing preference for a connected Firecrawl key, followed by Ace if no key is configured. Choosing Parallel is explicit. Connect its key under **Parallel credentials**. A failed provider request stays on that account.
+
+Parallel returns ranked source excerpts and provider-estimated publication dates when available. **Top content** requests a larger excerpt budget. When Parallel reports usage, the result lists the count for each provider SKU. The price remains **Unknown** unless a provider reports an amount.
+
+## Choose the search surface
+
+| Surface | Use it for |
+| --- | --- |
+| Web | General web pages and documentation. |
+| Research | Academic and research websites; these results are web pages. |
+| News | Recent reporting and announcements. |
+| Developer | Technical and developer-oriented sources. |
+| [Scientific databases](/openscience/database-workflows) | Direct searches in registered scientific collections. |
+
+```text
+Search research sources for recent comparisons of spatial-transcriptomics
+normalization methods. Return the source links, dates when available,
+what was compared, and whether each result is a paper, preprint, or review.
+```
+
+## Specify scope and exclusions
+
+Tell OpenScience the question, date range, source type, and inclusion criteria. Domain filters can either include particular hostnames or exclude them; both filter types cannot be combined in one search request.
+
+```text
+Search only nature.com and academic.oup.com for papers published during
+2025 about this method. Record the query and filters, and flag missing
+full text before drawing conclusions.
+```
+
+Date bounds rely on reported absolute dates. Results with missing or relative dates may be omitted by a date-filtered search. Verify important publication dates at the source.
+
+## Choose how much content to retrieve
+
+Search supports fast, balanced, and deep modes. Deep requests additional page content for up to three results; it does not mean an exhaustive literature review or a second ranking pass.
+
+A request for top-page content also limits enrichment to a small number of results. Page content can be missing or truncated. Read the returned warnings and counts, and request a known page directly when you need more of that source.
+
+In the conversation, expand a search to inspect source links, snippets and filtering warnings. Retrieved page text and the original search response have separate disclosures. Unavailable searches remain visible when ordinary activity is collapsed; a successful search returning zero results is labeled separately.
+
+An arXiv record fetched through `science_fetch` contains citation metadata and an abstract, not the full paper. Open its HTML or PDF and inspect the relevant passages before attributing detailed experimental results to it.
+
+```text
+Search for the method, then read the three most relevant primary sources.
+For each, distinguish search-summary information from details verified in
+the page or paper. Save the source list and unanswered questions.
+```
+
+## Understand access and cost
+
+Managed search uses the selected Ace funding workspace. A connected personal search account uses that account's access. A limited fallback may be available when funded search is unavailable; its coverage should not be treated as equivalent to a completed search.
+
+Search cost is separate from the selected chat model. Using a local model does not make a paid search service free. See [Pricing](/openscience/pricing) and [Credentials](/openscience/service-credentials).
+
+## Interpret partial results
+
+| Result | What to do |
+| --- | --- |
+| A completed search with no matches | Broaden the query, check terminology, or choose another source. |
+| A source or access error | Resolve access or retry the specific failed source. |
+| Fewer results than requested | Inspect filters, limits, and returned warnings. |
+| A snippet without the needed detail | Open the source before citing that detail. |
+| A limited fallback | State the coverage limitation and supplement the search. |
+
+A failed search is not evidence that the literature contains no relevant work.
+
+A delegated agent can finish its handoff after a search failure. Its card then reports **Completed with tool errors**, retains the failed-attempt count and preserves the source failures. This does not establish that every missing source was recovered or that the review is exhaustive. An unfinished operation, missing handoff or interrupted run still reports an incomplete outcome.
+
+The expanded search card shows the provider, funding route, reported usage, and publication date for each dated source. Wallet amounts are in USD and personal Firecrawl usage is in provider credits. Cached results retain the original usage and identify reuse as free.
+
+## Keep a search record
+
+For a review, save queries, dates, filters, sources searched, access failures, and inclusion/exclusion decisions. Keep retrieved statements separate from your synthesis. Continue with [Literature review](/openscience/literature-review) for screening and evidence tables.
+
+## Review a public reference in your browser
+
+Open **Browser references** from the conversation sidebar or the command palette. Paste an HTTPS article link from arXiv, PubMed or PubMed Central. Check the displayed article address and choose **Start reference review**. The recorded address preserves arXiv version numbers and drops query parameters and fragments.
+
+Choose **Open article in browser** to read the source yourself. If a publisher prompts for sign-in, select **Pause for sign-in**, finish in the publisher's tab, and choose **Resume reading** in OpenScience. A paused review stays paused when you reopen the conversation.
+
+Paste a short passage, review the plain text, then choose **Save excerpt**. The conversation stores the source, capture time and text you selected. **Revisit source** reopens the canonical article. **Discard review** clears the current source, **Remove excerpt** erases a saved record, and deleting the conversation removes its reference records. Unsubmitted text stays in the open panel. Site credentials, page contents and browser history stay with your browser.
+
+
+## Use a Zotero export in a project
+
+In Zotero, export the records you want to share as **CSL JSON**. Put the file inside the selected OpenScience project’s folder. In **Customize → Workspaces → Zotero references**, enter the project-relative filename, choose **Preview export**, select one reference and save it. Repeat for additional records. OpenScience reads that file only when you preview, save or refresh it. It never needs a Zotero login or a browser profile.
+
+The saved record carries the export SHA-256, the selected record’s SHA-256, its authors, title and DOI when available. **Open archived abstract** displays the exact saved passage. The model can retrieve these selected records with the literature tool. An exported abstract is local evidence for what the abstract says. Reading a full paper requires a separate source.
+
+**Refresh record** checks the selected record ID in the same file and records its current edition. A missing file or record is marked unavailable. **Disconnect** removes the record from the project’s selected references. Prior citation links still open their archived passages.

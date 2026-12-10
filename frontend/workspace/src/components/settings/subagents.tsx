@@ -1,0 +1,456 @@
+import type { Config } from "@synsci/sdk/v2/client"
+import { Switch } from "@synsci/ui/switch"
+import { SubagentDefaults } from "@synsci/util/subagents"
+import { Show, onCleanup, onMount } from "solid-js"
+import { createStore } from "solid-js/store"
+import { useGlobalSDK } from "@/context/global-sdk"
+import { useGlobalSync } from "@/context/global-sync"
+import { displayProviderForModel, modelContext } from "@/context/model-catalog"
+import { Card, Row, RowCopy, Section } from "./_shared"
+import {
+  WorkerLists,
+  workerEntryKey,
+  workerUsageLine,
+  type RouteOption,
+  type WorkerEntry,
+  type WorkerRoute,
+} from "./worker-lists"
+
+const DEFAULT_WALLET_CAP = 5
+const NEWER_MESSAGE = "Saved by a newer OpenScience; update to change these settings"
+
+/** The server refuses to write over a worker.json saved by a newer version; the thrown body names it. */
+const isNewerError = (error: unknown) => {
+  try {
+    return JSON.stringify(error)?.includes("saved by a newer version") ?? false
+  } catch {
+    return false
+  }
+}
+
+type Settings = {
+  enabled?: boolean
+  usd?: number
+  tokens?: number
+  deadlineMs?: number
+  usdIncrease?: number
+  tokenIncrease?: number
+  deep?: WorkerEntry[]
+  fast?: WorkerEntry[]
+  walletCap?: number
+}
+
+type Fields = {
+  usd: string
+  tokens: string
+  minutes: string
+  usdIncrease: string
+  tokenIncrease: string
+  walletCap: string
+}
+
+type Services = Pick<ReturnType<typeof useGlobalSDK>, "client"> & {
+  sync?: Pick<ReturnType<typeof useGlobalSync>, "onProvidersRefreshed">
+}
+
+type CatalogProvider = {
+  id: string
+  name: string
+  source: "env" | "config" | "custom" | "api" | "workspace" | "managed"
+  models: Record<string, { id: string; name: string; status?: string; limit?: { context?: number } }>
+}
+
+/** The route the server resolved for one connected model, as worker selection checks it. */
+export type ServerRoute = { providerID: string; modelID: string; route: WorkerRoute }
+
+const FUNDING: Record<WorkerRoute, string> = {
+  managed: "Wallet",
+  byok: "Your key",
+  chatgpt: "Subscription",
+  subscription: "Subscription",
+  local: "Local",
+  custom: "Custom",
+}
+
+/** Pickable options: each connected model on the route the server reports for it. The browser never
+ * infers a route; a model the server gave no route for is not offered. */
+export function routeOptions(providers: CatalogProvider[], connected: string[], routes: ServerRoute[]): RouteOption[] {
+  const resolved = new Map(routes.map((item) => [`${item.providerID}\0${item.modelID}`, item.route]))
+  return providers
+    .filter((provider) => connected.includes(provider.id))
+    .flatMap((provider) =>
+      Object.values(provider.models)
+        .filter((model) => model.status !== "deprecated")
+        .flatMap((model) => {
+          const route = resolved.get(`${provider.id}\0${model.id}`)
+          if (!route) return []
+          const via = displayProviderForModel({ id: provider.id, name: provider.name }, model.id)
+          const context = model.limit?.context
+          return [
+            {
+              providerID: provider.id,
+              modelID: model.id,
+              route,
+              label: model.name,
+              byline: [FUNDING[route], via.name, context ? `${modelContext(context)} context` : undefined]
+                .filter(Boolean)
+                .join(" · "),
+            },
+          ]
+        }),
+    )
+    .toSorted((a, b) => a.label.localeCompare(b.label) || a.byline.localeCompare(b.byline))
+}
+
+export function Subagents(props: { services?: Services } = {}) {
+  const sdk = props.services ?? useGlobalSDK()
+  const sync = props.services ? props.services.sync : useGlobalSync()
+  const [state, setState] = createStore<{
+    fields: Fields
+    enabled: boolean
+    deep: WorkerEntry[]
+    fast: WorkerEntry[]
+    catalog?: { all: CatalogProvider[]; connected: string[] }
+    routes?: ServerRoute[]
+    /** Lists as last stored; the status route reports these, not unsaved edits. */
+    stored: { deep: WorkerEntry[]; fast: WorkerEntry[] }
+    usage: Record<string, string>
+    newer: boolean
+    loaded: boolean
+    loading: boolean
+    saving: boolean
+    saved: boolean
+    error?: string
+    modelError?: string
+  }>({
+    fields: {
+      usd: SubagentDefaults.usd.toString(),
+      tokens: SubagentDefaults.tokens.toString(),
+      minutes: (SubagentDefaults.deadlineMs / 60000).toString(),
+      usdIncrease: SubagentDefaults.usdIncrease.toString(),
+      tokenIncrease: SubagentDefaults.tokenIncrease.toString(),
+      walletCap: DEFAULT_WALLET_CAP.toString(),
+    },
+    enabled: SubagentDefaults.enabled,
+    deep: [],
+    fast: [],
+    stored: { deep: [], fast: [] },
+    usage: {},
+    newer: false,
+    loaded: false,
+    loading: false,
+    saving: false,
+    saved: false,
+  })
+
+  const apply = (config: Config & { subagents?: Settings }) => {
+    const value = config.subagents
+    setState("enabled", value?.enabled ?? SubagentDefaults.enabled)
+    setState({
+      deep: value?.deep ?? [],
+      fast: value?.fast ?? [],
+      stored: { deep: value?.deep ?? [], fast: value?.fast ?? [] },
+    })
+    setState("fields", {
+      usd: (value?.usd ?? SubagentDefaults.usd).toString(),
+      tokens: (value?.tokens ?? SubagentDefaults.tokens).toString(),
+      minutes: ((value?.deadlineMs ?? SubagentDefaults.deadlineMs) / 60000).toString(),
+      usdIncrease: (value?.usdIncrease ?? SubagentDefaults.usdIncrease).toString(),
+      tokenIncrease: (value?.tokenIncrease ?? SubagentDefaults.tokenIncrease).toString(),
+      walletCap: (value?.walletCap ?? DEFAULT_WALLET_CAP).toString(),
+    })
+  }
+
+  const load = () => {
+    if (state.loading) return
+    setState({ loading: true, error: undefined })
+    void sdk.client.global.config
+      .get()
+      .then((response) => {
+        if (!response.data) throw new Error("Missing configuration")
+        apply(response.data)
+        setState("loaded", true)
+        void loadUsage()
+      })
+      .catch(() => setState("error", "Subagent defaults could not be loaded. Please retry."))
+      .finally(() => setState("loading", false))
+  }
+
+  /** A refresh can overtake an earlier request; only the latest reply of each kind is applied. */
+  const latest = { options: 0, usage: 0 }
+
+  const loadOptions = () => {
+    const request = ++latest.options
+    return sdk.client.provider
+      .list()
+      .then((response) => {
+        if (request !== latest.options) return
+        if (!response.data) throw new Error("Missing models")
+        setState({
+          catalog: { all: response.data.all as unknown as CatalogProvider[], connected: response.data.connected },
+          modelError: undefined,
+        })
+      })
+      .catch(() => {
+        if (request === latest.options)
+          setState("modelError", "Available models could not be loaded. Your saved lists are retained.")
+      })
+  }
+
+  /** Subscription usage is a nicety: the lists work without it. */
+  const loadUsage = () => {
+    const request = ++latest.usage
+    return sdk.client.worker
+      .status()
+      .then((response) => {
+        if (request !== latest.usage) return
+        setState("newer", response.data?.newer ?? false)
+        if (response.data?.routes) setState("routes", response.data.routes)
+        const usage: Record<string, string> = {}
+        for (const { role, entries } of response.data?.roles ?? []) {
+          const saved = state.stored[role]
+          if (saved.length !== entries.length) continue
+          entries.forEach((status, index) => {
+            const entry = saved[index]!
+            if (entry.route !== null && entry.route !== status.route) return
+            const line = workerUsageLine(status)
+            if (line) usage[workerEntryKey({ ...entry, route: entry.route })] = line
+          })
+        }
+        setState("usage", usage)
+      })
+      .catch(() => {
+        if (request === latest.usage) setState("usage", {})
+      })
+  }
+
+  onMount(() => {
+    load()
+    void loadOptions()
+    const unsubscribe = sync?.onProvidersRefreshed(() => {
+      void loadOptions()
+      if (state.loaded) void loadUsage()
+    })
+    if (unsubscribe) onCleanup(unsubscribe)
+  })
+
+  /** Both halves are needed: the catalog names the models, the server says each one's route. */
+  const options = (): RouteOption[] =>
+    state.catalog && state.routes ? routeOptions(state.catalog.all, state.catalog.connected, state.routes) : []
+  const optionsReady = () => state.catalog !== undefined && state.routes !== undefined
+
+  const hasWallet = () => [...state.deep, ...state.fast].some((entry) => entry.route === "managed")
+
+  const setList = (role: "deep" | "fast", entries: WorkerEntry[]) =>
+    setState({ [role]: entries, saved: false, error: undefined })
+
+  const edit = (key: keyof Fields, value: string) => {
+    setState("fields", key, value)
+    setState({ saved: false, error: undefined })
+  }
+
+  const save = () => {
+    if (!state.loaded || state.saving || state.newer) return
+    const fields = state.fields
+    const entries = [
+      { value: fields.usd, label: "Paid allowance", integer: false },
+      { value: fields.tokens, label: "Subscription allowance", integer: true },
+      { value: fields.usdIncrease, label: "USD increase amount", integer: false },
+      { value: fields.tokenIncrease, label: "Token increase amount", integer: true },
+      ...(hasWallet() ? [{ value: fields.walletCap, label: "Wallet spend cap", integer: false }] : []),
+    ]
+    const invalid = entries.find(
+      (entry) =>
+        entry.value.trim() !== "" &&
+        (!Number.isFinite(Number(entry.value)) ||
+          Number(entry.value) <= 0 ||
+          (entry.integer && !Number.isSafeInteger(Number(entry.value)))),
+    )
+    if (invalid) {
+      setState({
+        saved: false,
+        error: `${invalid.label} must be a positive ${invalid.integer ? "whole number within the supported range" : "number"}, or left blank to use the recommended default.`,
+      })
+      return
+    }
+    const deadlineMs = fields.minutes.trim() ? Number(fields.minutes) * 60000 : SubagentDefaults.deadlineMs
+    if (!Number.isSafeInteger(deadlineMs) || deadlineMs <= 0) {
+      setState({ saved: false, error: "Assignment deadline must be a positive number of minutes." })
+      return
+    }
+    const settings: Settings = {
+      enabled: state.enabled,
+      usd: fields.usd.trim() ? Number(fields.usd) : SubagentDefaults.usd,
+      tokens: fields.tokens.trim() ? Number(fields.tokens) : SubagentDefaults.tokens,
+      deadlineMs,
+      usdIncrease: fields.usdIncrease.trim() ? Number(fields.usdIncrease) : SubagentDefaults.usdIncrease,
+      tokenIncrease: fields.tokenIncrease.trim() ? Number(fields.tokenIncrease) : SubagentDefaults.tokenIncrease,
+      deep: state.deep,
+      fast: state.fast,
+      walletCap: fields.walletCap.trim() ? Number(fields.walletCap) : DEFAULT_WALLET_CAP,
+    }
+    const config: Config & { subagents: Settings } = { subagents: settings }
+    setState({ saving: true, saved: false, error: undefined })
+    void sdk.client.global.config
+      .update({ config })
+      .then((response) => {
+        if (!response.data) throw new Error("Missing saved configuration")
+        apply(response.data)
+        setState("saved", true)
+      })
+      .catch((error) => {
+        if (isNewerError(error)) return setState({ newer: true, error: undefined })
+        setState("error", "Subagent defaults could not be saved. Your edits are kept; please retry.")
+      })
+      .finally(() => setState("saving", false))
+  }
+
+  const field = (key: Exclude<keyof Fields, "walletCap">, label: string, description: string, integer = false) => (
+    <Row>
+      <RowCopy title={label} description={description} />
+      <input
+        aria-label={label}
+        class="settings-field w-32 max-w-full"
+        type="text"
+        inputmode={integer ? "numeric" : "decimal"}
+        value={state.fields[key]}
+        disabled={!state.loaded || state.saving || !state.enabled}
+        placeholder={
+          key === "minutes" ? (SubagentDefaults.deadlineMs / 60000).toString() : SubagentDefaults[key].toString()
+        }
+        onInput={(event) => edit(key, event.currentTarget.value)}
+      />
+    </Row>
+  )
+
+  return (
+    <Section
+      id="subagent-defaults"
+      title="Subagents"
+      description="Global defaults for delegated work across your projects. The main agent has no spending limit here."
+    >
+      <Card>
+        <Row>
+          <RowCopy
+            title="Enable bounded runs"
+            description="Set conversation allowances and assignment deadlines for subagents. Off means these controls are not enforced; this is not an account quota."
+          />
+          <Switch
+            hideLabel
+            checked={state.enabled}
+            disabled={!state.loaded || state.saving}
+            onChange={(enabled) => setState({ enabled, saved: false, error: undefined })}
+          >
+            Enable bounded runs
+          </Switch>
+        </Row>
+        {field(
+          "usd",
+          "Paid allowance (USD)",
+          "One shared pool per conversation for paid BYOK and Ace subagent calls. Recommended: USD 5.",
+        )}
+        {field(
+          "tokens",
+          "Subscription allowance (tokens)",
+          "One shared pool of model tokens per conversation, not your account quota or a dollar charge. Recommended: 1,000,000 tokens.",
+          true,
+        )}
+        {field(
+          "minutes",
+          "Assignment deadline (minutes)",
+          "Time allowed for each assignment, including queue and permission waits. Recommended: 10 minutes.",
+        )}
+        {field(
+          "usdIncrease",
+          "USD increase amount",
+          "Amount offered when you explicitly approve an increase to a conversation’s paid pool. Recommended: USD 1.",
+        )}
+        {field(
+          "tokenIncrease",
+          "Token increase amount",
+          "Tokens offered when you explicitly approve an increase to a conversation’s subscription pool. Recommended: 250,000 tokens.",
+          true,
+        )}
+      </Card>
+      <div class="flex flex-col gap-4 mt-4">
+        <p class="text-12-regular text-text-weak px-1">
+          Workers pick the first connected model in these lists, in order, and move to the next when one is cooling down
+          or out of allowance. Applies to new assignments; active assignments keep their model and access route.
+        </p>
+        <WorkerLists
+          role="deep"
+          entries={state.deep}
+          options={options()}
+          optionsReady={optionsReady()}
+          borrows={state.fast.length > 0}
+          usage={state.usage}
+          disabled={!state.loaded || state.saving}
+          onChange={(entries) => setList("deep", entries)}
+        />
+        <WorkerLists
+          role="fast"
+          entries={state.fast}
+          options={options()}
+          optionsReady={optionsReady()}
+          borrows={state.deep.length > 0}
+          usage={state.usage}
+          disabled={!state.loaded || state.saving}
+          onChange={(entries) => setList("fast", entries)}
+        />
+        <Show when={hasWallet()}>
+          <div class="flex flex-wrap items-center gap-2 px-1 text-13-regular text-text-strong">
+            <span>Wallet spend by workers: up to $</span>
+            <input
+              aria-label="Wallet spend cap (USD)"
+              class="settings-field w-20 max-w-full"
+              type="text"
+              inputmode="decimal"
+              value={state.fields.walletCap}
+              disabled={!state.loaded || state.saving}
+              placeholder={DEFAULT_WALLET_CAP.toString()}
+              onInput={(event) => edit("walletCap", event.currentTarget.value)}
+            />
+            <span>per conversation</span>
+          </div>
+        </Show>
+      </div>
+      <p class="text-12-regular text-text-weak mt-3">
+        Allowances cover model inference only. Search, compute and other paid tools keep their own controls. Blank
+        numeric fields reset to the recommended defaults on save. Changes apply to new conversations; existing
+        conversations keep their saved mode and limits.
+      </p>
+      <Show when={state.modelError}>
+        <p class="text-12-regular text-text-weak mt-2">{state.modelError}</p>
+      </Show>
+      <Show when={state.newer}>
+        <p role="alert" class="settings-alert text-12-regular mt-3" data-tone="critical">
+          {NEWER_MESSAGE}
+        </p>
+      </Show>
+      <Show when={state.error}>
+        <p role="alert" class="settings-alert text-12-regular mt-3" data-tone="critical">
+          {state.error}
+        </p>
+      </Show>
+      <div class="flex flex-wrap items-center gap-3 mt-3">
+        <Show
+          when={state.loaded}
+          fallback={
+            <button type="button" class="settings-button" disabled={state.loading} onClick={load}>
+              {state.loading ? "Loading subagent defaults…" : "Retry loading subagent defaults"}
+            </button>
+          }
+        >
+          <button type="button" class="settings-button" disabled={state.saving || state.newer} onClick={save}>
+            {state.saving ? "Saving…" : "Save subagent defaults"}
+          </button>
+        </Show>
+        <Show when={state.saved}>
+          <p role="status" class="text-12-regular text-text-weak">
+            Saved for new conversations and assignments.
+          </p>
+        </Show>
+      </div>
+    </Section>
+  )
+}

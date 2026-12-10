@@ -1,0 +1,159 @@
+---
+title: "Models and providers"
+description: "Choose Ace, connect your own provider access, and select a model for each task."
+---
+
+Open **Customize → Ace** to choose how model access is funded. Manage personal connections under **Customize → Models**. The model picker shows the models available with your current setup.
+
+| Access | Setup | Good fit |
+| --- | --- | --- |
+| Ace | Sign in and use a funded Wallet. | Managed models without individual provider keys. |
+| Keys & subscriptions | Connect a provider API key or supported sign-in. | Existing provider accounts and subscriptions. |
+| Local model | Add a running endpoint in **Customize → Local models**. | Models on your machine or infrastructure you manage. |
+
+First-run setup requires an [account](/openscience/account); choosing your own provider keeps model requests on that provider's connection. See [Pricing](/openscience/pricing) before starting paid work. A model's presence in a public catalog does not guarantee that your account can use it.
+
+## Use Ace
+
+Select **Ace** in **Customize → Ace → Model access**. Sign in when prompted, check the funding workspace, then confirm purchased or valid promotional credits. Add funds if needed; automatic reload is optional and requires separate consent. Select an available model and return to your conversation.
+
+The Wallet control opens account and funding details. Changing model access to **Keys & subscriptions** does not cancel automatic reloads; manage them in Wallet. See [Ace and your account](/openscience/ace).
+
+## Connect your own API key
+
+Select **Keys & subscriptions**, choose your provider, and follow its connection form. You can also connect from a terminal:
+
+```bash
+openscience keys add
+openscience keys list
+openscience models
+```
+
+Use an API key issued by the provider you choose. A consumer chat subscription and an API account may have separate billing and access.
+
+For terminal sessions, supported provider environment variables are another option:
+
+```bash
+export ANTHROPIC_API_KEY="your-provider-api-key"
+openscience
+```
+
+Other examples include `OPENAI_API_KEY`, `GEMINI_API_KEY`, and `DEEPSEEK_API_KEY`. Set the variable required by your provider. Desktop apps launched from an application launcher may not inherit a terminal's environment; use the connection form for that setup.
+
+Remove a saved connection in Customize or with `openscience keys rm`. If a key is still present in your environment or shared workspace, remove that source too.
+
+## Use a supported provider sign-in
+
+Where a connection offers browser sign-in, follow that flow instead of entering an API key. For supported ChatGPT access:
+
+```bash
+openscience keys signin
+```
+
+Complete the browser sign-in and select an available model. Access and limits depend on your provider account. Signing into a provider does not add funds to Ace.
+
+ChatGPT access tokens renew automatically while work continues. Disconnecting or replacing a provider connection still stops work using the previous credentials.
+
+### Keep ChatGPT and an API key connected
+
+The two connections remain separate. In the conversation model controls, select
+**ChatGPT** as the access route for a supported model. Its CLI provider is
+`openai-codex`, for example:
+
+```bash
+openscience run --model openai-codex/gpt-6.2-sol "Review this project"
+```
+
+Automatic access prefers a connected ChatGPT subscription when choosing a new
+route. An existing conversation's exact route stays selected: changing effort
+or speed must not silently switch credentials or billing. If that conversation
+still says **Your key**, select **ChatGPT** explicitly; deleting credential
+files is unnecessary. An API-only model still requires an OpenAI API key.
+
+To disconnect that connection:
+
+```bash
+openscience disconnect codex
+```
+
+## Select a model
+
+Use the conversation's model picker. Each row leads with what a request on that model is charged to: **Wallet**, **Your key**, **Subscription**, or **Local**. When a model is available through more than one connection, the row names the one that choosing it selects: the credential you are already using stays in use, then your configured default, then the **Model access** mode. A connection the app cannot classify, such as a cloud profile, has no label.
+
+For a terminal run, copy an exact identifier from `openscience models --flat`:
+
+```bash
+openscience models --flat
+openscience run --model <provider>/<model> "Review the analysis in this project"
+```
+
+Replace `<provider>/<model>` with an identifier from your list. An unknown or disconnected model produces an error; connect it before retrying.
+
+To set a default in `openscience.json`:
+
+```json
+{
+  "model": "provider/model-id"
+}
+```
+
+Replace the example value with your configured model. See [Configuration](/openscience/configuration) for file locations.
+
+## Reasoning, context, and rates
+
+Use the effort control beside the model name in the composer to choose the model's supported effort, Fast mode, and context window. Available choices depend on the exact model and access route; there is no universal list. View current prices in **Customize → Models → Rates and limits**. Ace shows Wallet input/output rates per million tokens in both places, including Fast and long-context tiers. Variable prices say **Up to** for input and output; their cache prices are estimates. Fixed schedules show exact rates. Provider-key connections show catalog estimates billed by your provider.
+
+Verified effort choices remain usable while Ace refreshes pricing. Fast appears only after its route and prices are verified. If the options report that rates are unavailable, choose **Refresh options**; this only reloads metadata and does not send a model request, change your selection, or purchase anything.
+
+Open the context indicator for the latest request's token breakdown and the session's recorded model cost. The header and details include the lead's cost and completed direct worker costs, and display small charges below one cent. Recorded Ace turns stay labeled **Ace** if you later switch to provider keys.
+
+The token breakdown separates ordinary input, cache reads, cache writes, and output when reported by the model service. Cache writes are counted once in the total. A reported request charge takes precedence over an estimate from the token rates. Ace applies the same rounding to each reported request charge as Wallet settlement; provider-key costs retain the provider's reported precision.
+
+### Current GPT, Claude, and Kimi models
+
+Choose a model in the composer and select the connection you want to use. For the CLI, pass an exact ID to `openscience run --model`.
+
+| Model | Provider-key CLI ID | ChatGPT subscription CLI ID |
+| --- | --- | --- |
+| GPT-6.2 Astra | `openai/gpt-6.2-astra` | `openai-codex/gpt-6.2-astra` |
+| GPT-6.2 Sol | `openai/gpt-6.2-sol` | `openai-codex/gpt-6.2-sol` |
+| Claude Fable 5.2 | `anthropic/claude-fable-5-2` | — |
+| Claude Sonnet 5.5 | `anthropic/claude-sonnet-5-5` | — |
+| Claude Haiku 5.5 | `anthropic/claude-haiku-5-5` | — |
+| Kimi K3.1 Pro | `moonshotai/kimi-k3.1-pro` | — |
+
+Both GPT models use Responses for native OpenAI requests and offer Low, Medium, High, Extra high, and Max reasoning. On the ChatGPT route, Astra offers 272K and 872K context budgets, and Sol offers 500K and 872K. With your own OpenRouter key, select `openrouter/openai/gpt-6.2-astra`, `openrouter/openai/gpt-6.2-sol`, or `openrouter/moonshotai/kimi-k3.1-pro`.
+
+For Fable 5.2, the Anthropic connection supports adaptive thinking and preserves signed thinking blocks across tool calls. Eligible Anthropic accounts can also select Fast mode at twice the standard token rates. OpenScience lists Fable automatically on the native Anthropic connection, where it can configure replay after the conversation changes.
+
+Sonnet 5.5 and Haiku 5.5 also support OpenRouter keys as `openrouter/anthropic/claude-sonnet-5.5` and `openrouter/anthropic/claude-haiku-5.5`.
+
+These six models replace the earlier Astra, Sol, Fable, Sonnet, Haiku, and Kimi choices. On first use, the workspace composer prefers GPT-6.2 Sol when a matching connection is available. The CLI honors your configured provider defaults. Run `openscience models --flat` to see the model IDs available on your connections.
+
+On Ace, each workspace switches one family at a time, as the gateway enables its successor. An existing conversation retains the model ID recorded for each turn. If its Ace route has retired, choose the current model before continuing.
+
+Provider references are available for [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra), [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol), [Claude models](https://platform.claude.com/docs/en/models/overview), and [Kimi K3.1 Pro](https://www.kimi.com/en/blog/kimi-k3-1-pro).
+
+`openscience run --variant <tier>` selects a supported reasoning tier for that run. Research effort, selected with `--effort normal` or `--effort ultra`, is a separate control for how broadly to investigate the task.
+
+The conversation displays readable reasoning and tool activity when the model supplies them. Some models return only a final answer or a reasoning summary. The visible activity is useful for following progress, but the saved outputs and cited evidence are what you should verify.
+
+Use **Show reasoning and activity / Hide reasoning and activity** above a turn to inspect its steps. Expansion is saved per turn, not applied to every earlier response. Live turns open once and stay open when they finish; answers and pending approvals remain accessible when steps are collapsed. The control does not stop the model or change the conversation sent to it. There is no global reasoning toggle or Detailed/Compact mode.
+
+Readable passages appear as plain prose, with routine provider phase headings removed from the display. OpenScience does not generate another summary or modify the stored provider response. A model that exposes only a reasoning summary cannot be made to expose private internal reasoning through this setting.
+
+An open response can pause between outputs. OpenScience shows the time since the last output and keeps waiting by default; after two minutes without model output the turn's status says so instead of "Thinking". **Stop** cancels your wait without undoing completed work. Explicit provider timeout settings still apply, as do provider-side limits. Resubmitting a stopped or failed request can incur a new charge.
+
+For usage across conversations, open **Customize → Usage**. See [Usage reports and CSV exports](/openscience/usage).
+
+## Local and custom endpoints
+
+Use [Local models](/openscience/local-models) for Ollama, LM Studio, and self-hosted endpoints. For a service not listed in the connection picker, see [Custom providers](/openscience/custom-providers).
+
+Choose a model that supports tool calling for tasks that read files, search, or run code. A chat-only endpoint can answer text requests but cannot perform the full research workflow.
+
+## When a connection fails
+
+Check the selected access mode, model ID, and account access. For Ace, also check the funding workspace and available Wallet balance. For your own provider, check key validity, API access, and that provider's usage limits.
+
+If a request times out, the output already received stays in the conversation. Review it before resending the request. [Troubleshooting](/openscience/troubleshooting) covers stalled requests, missing models, and local endpoint checks.

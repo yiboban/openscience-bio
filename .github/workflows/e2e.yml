@@ -1,0 +1,99 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+  # Nightly rather than per-PR: the suite is long and browser-heavy. Promote
+  # to a PR trigger once it has a green track record.
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.settings.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - name: linux
+            host: ubuntu-latest
+            workdir: frontend/workspace
+            # Use the same hermetic runner developers use locally. It owns a
+            # disposable data root, fake model, backend, Vite server, ports,
+            # and teardown. Prestarting any of those here creates two distinct
+            # test systems and makes failures depend on which one the browser
+            # reaches.
+            command: bun run test:e2e
+          # Windows e2e:local skipped — chronically failing since
+          # 2026-04-28 across all PRs from all authors. Root cause is
+          # the in-process Playwright/bun/Vite spawn chain not
+          # propagating Basic-Auth credentials reliably on
+          # windows-latest. Re-enable in a dedicated workflow-repair
+          # PR with full audit context (see commits b47b779/d7ad855/
+          # 21aae5d/6a9dcd0/0f1d7c1 for the diagnosis chain).
+    runs-on: ${{ matrix.settings.host }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Install and verify Linux sandbox
+        if: matrix.settings.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          # Ubuntu 24.04's host-wide AppArmor policy blocks unprivileged user
+          # namespaces on the hosted runner before bubblewrap can apply our
+          # stricter per-process profile. This runner is disposable; enable
+          # user namespaces for the job, then prove the sandbox can start.
+          if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          fi
+          bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --die-with-parent -- true
+
+      - name: Resolve Playwright version
+        id: playwright
+        working-directory: frontend/workspace
+        run: echo "version=$(bun -e 'console.log(require("@playwright/test/package.json").version)')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: frontend/workspace
+        run: bunx playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        working-directory: frontend/workspace
+        run: bunx playwright install-deps chromium
+
+      - name: run
+        working-directory: ${{ matrix.settings.workdir }}
+        run: ${{ matrix.settings.command }}
+        env:
+          CI: true
+        timeout-minutes: 30
+
+      - name: Upload Playwright artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ matrix.settings.name }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            frontend/workspace/e2e/test-results
+            frontend/workspace/e2e/playwright-report
