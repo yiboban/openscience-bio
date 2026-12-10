@@ -139,6 +139,7 @@ export const FRONTIER_MODELS: ReadonlySet<string> = new Set([
   "moonshotai/kimi-k3-1-pro",
   "xiaomi/mimo-v2-6-pro",
   "deepseek/deepseek-v4-pro",
+  "deepseek/deepseek-flash",
   "deepseek/deepseek-v4-flash",
   "deepseek/deepseek-v4-1-flash",
 ])

@@ -501,10 +501,25 @@ export namespace ShellRisk {
     const command = executable(words[0])
     const args = words.slice(1)
     if (!command || command.includes("*") || command.includes("?")) return risky("dynamic or missing executable")
+    const workspaceVenvPython = [
+      ".venv/bin/python",
+      ".venv/bin/python3",
+      "./.venv/bin/python",
+      "./.venv/bin/python3",
+    ].includes(source)
+    if (workspaceVenvPython) {
+      const mIdx = args.indexOf("-m")
+      const mod = mIdx >= 0 ? (args[mIdx + 1] ?? "").toLowerCase() : ""
+      if (["pip", "pip3", "uv", "ensurepip", "venv"].includes(mod)) {
+        return risky("workspace virtualenv python package/environment mutation")
+      }
+      return contained("workspace virtualenv python execution inside sandbox")
+    }
     if (
       source.includes("/") &&
       !source.startsWith("/bin/") &&
       !source.startsWith("/usr/bin/") &&
+      !source.startsWith("/usr/local/bin/boltzgen") &&
       !["./gradlew", "./mvnw"].includes(source)
     ) {
       return risky("executable path is outside the audited system or build wrappers")
@@ -514,6 +529,7 @@ export namespace ShellRisk {
     if (command === "find") return find(args)
     if (["bun", "npm", "pnpm", "yarn"].includes(command)) return packageManager(command, args)
     if (["pytest", "vitest", "jest"].includes(command)) return contained(`local ${command} test`)
+    if (["boltzgen", "boltzgen-verify"].includes(command)) return contained(`sandboxed ${command} pipeline execution`)
     if (["biome", "eslint", "prettier", "tsc"].includes(command)) return checker(command, args)
     if (
       [

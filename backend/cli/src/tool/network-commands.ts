@@ -33,10 +33,15 @@ export namespace NetworkCommands {
   const REGISTRY_VERBS = new Set(["publish", "install", "add", "ci", "update", "upgrade", "download", "upload", "sync"])
   const GIT_NETWORK = new Set(["push", "fetch", "pull", "clone", "ls-remote"])
 
+  function unquote(value: string): string {
+    return value.trim().replace(/^['"]+|['"]+$/g, "")
+  }
+
   export function hostOf(value: string): string | undefined {
-    const url = /^[a-z][a-z0-9+.-]*:\/\/([^/@\s]+@)?([^/:\s]+)/i.exec(value)
+    const clean = unquote(value)
+    const url = /^[a-z][a-z0-9+.-]*:\/\/([^/@\s]+@)?([^/:\s]+)/i.exec(clean)
     if (url) return url[2].toLowerCase()
-    const scp = /^(?:[\w.-]+@)?([\w.-]+\.[a-z]{2,}):/i.exec(value)
+    const scp = /^(?:[\w.-]+@)?([\w.-]+\.[a-z]{2,}):/i.exec(clean)
     if (scp) return scp[1].toLowerCase()
     return undefined
   }
@@ -93,7 +98,7 @@ export namespace NetworkCommands {
     }
     if (name === "ssh" || name === "scp" || name === "sftp" || name === "rsync") {
       const hosts = flagless
-        .map((arg) => hostOf(arg) ?? /^(?:[\w.-]+@)?([\w-]+(?:\.[\w-]+)+)$/.exec(arg)?.[1]?.toLowerCase())
+        .map((arg) => hostOf(arg) ?? /^(?:[\w.-]+@)?([\w-]+(?:\.[\w-]+)+)$/.exec(unquote(arg))?.[1]?.toLowerCase())
         .filter((value): value is string => !!value)
       return { hosts, remotes: [], commands: [text] }
     }

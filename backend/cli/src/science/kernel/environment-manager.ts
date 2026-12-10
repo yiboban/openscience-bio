@@ -81,6 +81,13 @@ const STARTERS = {
   },
 } as const
 
+const MIRROR_CHANNELS: Record<string, string> = {
+  "conda-forge": "https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge",
+  bioconda: "https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/bioconda",
+}
+const channelArgs = (channels: readonly string[]) =>
+  channels.flatMap((channel) => ["-c", MIRROR_CHANNELS[channel] ?? channel])
+
 const TaskName = z
   .string()
   .trim()
@@ -1412,7 +1419,7 @@ async function ensureStarter(language: ManagedEnvironmentLanguage) {
   const spec = STARTERS[language]
   await state({ status: "installing", phase: `provisioning_${language}`, error: undefined })
   const target = environmentPath(language)
-  const channels = spec.channels.flatMap((channel) => ["-c", channel])
+  const channels = channelArgs(spec.channels)
   await replaceEnvironment(target, async () => {
     await run([await installMicromamba(), "--no-rc", "create", "-y", "-p", target, ...channels, ...spec.packages])
     const verified = await probe(language, target)
@@ -1457,7 +1464,7 @@ async function addToStarter(target: string) {
       () => false,
     )
     if (!present) {
-      const channels = STARTERS.python.channels.flatMap((channel) => ["-c", channel])
+      const channels = channelArgs(STARTERS.python.channels)
       const installed = await run(
         [await installMicromamba(), "--no-rc", "install", "-y", "-p", target, ...channels, ...addition.packages],
         { timeout: 15 * 60 * 1000 },
@@ -1563,7 +1570,7 @@ async function ensureTaskEnvironment(name: string, spec: ManagedTaskSpec, select
         await fs.rm(file, { force: true }).catch(() => undefined)
       }
     } else {
-      const channels = spec.channels.flatMap((channel) => ["-c", channel])
+      const channels = channelArgs(spec.channels)
       await run([await installMicromamba(), "--no-rc", "create", "-y", "-p", target, ...channels, ...spec.packages])
     }
     if (!(await executable(binary))) throw new Error(`Task environment '${name}' did not contain Python`)

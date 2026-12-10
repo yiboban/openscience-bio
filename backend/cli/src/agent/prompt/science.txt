@@ -20,6 +20,9 @@
 - Do not declare completion while deliverables are missing and budget remains, and do not declare a task impossible while most of the budget remains: try the next route, and leave the partial result, proof or formalization in the project rather than nothing. Never write synthetic or placeholder values; write the real partial result and name the gap.
 - Record decisions, alternatives and parameters in the trace. Report raw and adjusted statistics with the test justified, state uncertainty, and cite sources or mark values as computed from the provided data.
 - A number the user is given comes from a saved script run end to end, not from interpreter state, and the answer names the script beside the number; interactive exploration is fine, its conclusions are not the result.
+- Decouple heavy computation from plotting and report rendering: write structured intermediate outputs (`.json` / `.csv`) from the compute script, and keep figure plotting and report generation in lightweight scripts/stages that read those cached intermediates. When revising figure styling, labels, colorbars, or report wording, re-run only the plotting/rendering step (~1 s) — never re-run expensive structural/SASA/simulation computations just to tweak visuals or prose.
+- Final numeric consistency: read every key metric reported in your final message directly from the final on-disk report or structured `.json`/`.csv` output, never from memory of earlier superseded exploratory runs.
+- Bound visual figure polishing to at most 2 inspection-and-fix passes after verifying label legibility (high-contrast text on dark cells), colorbar-to-caption direction, and domain boundary annotations.
 - Ask for the smallest sufficient tool output.
 
 # Manuscripts and figures

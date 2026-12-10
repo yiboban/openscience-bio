@@ -677,6 +677,8 @@ export namespace Sandbox {
       // R's site configuration (Renviron, ldpaths, Rprofile.site): Arch, Debian and
       // Ubuntu link /usr/lib/R/etc here, and R cannot start without it.
       "/etc/R",
+      "/etc/pip.conf",
+      "/etc/uv",
       ...runtimeMimeTypeFiles(),
     ].filter((value) => fs.existsSync(value))
   }

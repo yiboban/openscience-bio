@@ -76,7 +76,7 @@ export function ProteinStructure(props: ArtifactRenderProps): JSX.Element {
       const syncSelection = () => {
         const stats = p.managers.structure.selection.stats
         setSelection({
-          label: stats.label,
+          label: (stats.label ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
           count: stats.elementCount,
           history: p.managers.structure.selection.additionsHistory.length,
         })
@@ -301,7 +301,7 @@ export function ProteinStructure(props: ArtifactRenderProps): JSX.Element {
           gap: "6px",
           "flex-wrap": "wrap",
           "z-index": 3,
-          "pointer-events": status() === "ready" ? "auto" : "none",
+          "pointer-events": "none",
           opacity: status() === "ready" ? 1 : 0,
           transition: "opacity 160ms ease",
         }}
@@ -310,7 +310,7 @@ export function ProteinStructure(props: ArtifactRenderProps): JSX.Element {
           aria-label="Representation"
           value={preset()}
           onChange={(event) => void changePreset(event.currentTarget.value as Preset)}
-          style={selectStyle()}
+          style={{ ...selectStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
         >
           <option value="auto">Automatic</option>
           <option value="polymer-cartoon">Polymer cartoon</option>
@@ -322,68 +322,94 @@ export function ProteinStructure(props: ArtifactRenderProps): JSX.Element {
           aria-label="Selection granularity"
           value={granularity()}
           onChange={(event) => changeGranularity(event.currentTarget.value as Granularity)}
-          style={selectStyle()}
+          style={{ ...selectStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
         >
           <option value="element">Atom selection</option>
           <option value="residue">Residue selection</option>
           <option value="chain">Chain selection</option>
         </select>
-        <button type="button" style={buttonStyle()} onClick={() => plugin()?.managers.camera.reset()}>
+        <button
+          type="button"
+          style={{ ...buttonStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
+          onClick={() => plugin()?.managers.camera.reset()}
+        >
           Reset camera
         </button>
-        <button type="button" style={buttonStyle()} onClick={() => void toggleTheme()}>
+        <button
+          type="button"
+          style={{ ...buttonStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
+          onClick={() => void toggleTheme()}
+        >
           {theme() === "dark" ? "Light background" : "Dark background"}
         </button>
-        <button type="button" style={buttonStyle()} onClick={() => void exportPng()}>
+        <button
+          type="button"
+          style={{ ...buttonStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
+          onClick={() => void exportPng()}
+        >
           Export PNG
         </button>
         <button
           type="button"
-          style={buttonStyle()}
+          style={{ ...buttonStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
           disabled={selection().history < 2}
           onClick={() => void measureDistance()}
         >
           Measure distance
         </button>
         <Show when={selection().count > 0}>
-          <button type="button" style={buttonStyle()} onClick={clearSelection}>
+          <button
+            type="button"
+            style={{ ...buttonStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
+            onClick={clearSelection}
+          >
             Clear selection
           </button>
         </Show>
         <Show when={measurements() > 0}>
-          <button type="button" style={buttonStyle()} onClick={() => void clearMeasurements()}>
+          <button
+            type="button"
+            style={{ ...buttonStyle(), "pointer-events": status() === "ready" ? "auto" : "none" }}
+            onClick={() => void clearMeasurements()}
+          >
             Clear measurements
           </button>
         </Show>
+        <Show when={selection().count > 0 || measurements() > 0}>
+          <div
+            data-component="molecular-selection"
+            style={{
+              display: "inline-flex",
+              "align-items": "center",
+              gap: "4px",
+              "min-height": "30px",
+              "box-sizing": "border-box",
+              padding: "0 10px",
+              "border-radius": "6px",
+              border: "1px solid rgba(255,255,255,0.14)",
+              background: "rgba(9, 12, 18, 0.82)",
+              color: "#e8ebf2",
+              font: "11px/1.35 ui-sans-serif, system-ui, sans-serif",
+              "backdrop-filter": "blur(12px)",
+              "white-space": "nowrap",
+              "max-width": "100%",
+              overflow: "hidden",
+              "text-overflow": "ellipsis",
+              "pointer-events": status() === "ready" ? "auto" : "none",
+            }}
+          >
+            <Show when={selection().count > 0}>
+              <span>{selection().label || `${selection().count} selected atoms`}</span>
+            </Show>
+            <Show when={selection().count > 0 && measurements() > 0}> · </Show>
+            <Show when={measurements() > 0}>
+              <span>
+                {measurements()} measurement{measurements() === 1 ? "" : "s"}
+              </span>
+            </Show>
+          </div>
+        </Show>
       </div>
-      <Show when={selection().count > 0 || measurements() > 0}>
-        <div
-          data-component="molecular-selection"
-          style={{
-            position: "absolute",
-            top: "58px",
-            left: "12px",
-            padding: "7px 9px",
-            "border-radius": "6px",
-            border: "1px solid rgba(255,255,255,0.14)",
-            background: "rgba(9, 12, 18, 0.82)",
-            color: "#e8ebf2",
-            font: "11px/1.35 ui-sans-serif, system-ui, sans-serif",
-            "backdrop-filter": "blur(12px)",
-            "z-index": 2,
-          }}
-        >
-          <Show when={selection().count > 0}>
-            <span>{selection().label || `${selection().count} selected atoms`}</span>
-          </Show>
-          <Show when={selection().count > 0 && measurements() > 0}> · </Show>
-          <Show when={measurements() > 0}>
-            <span>
-              {measurements()} measurement{measurements() === 1 ? "" : "s"}
-            </span>
-          </Show>
-        </div>
-      </Show>
       <Show when={summary()}>
         {(value) => (
           <div

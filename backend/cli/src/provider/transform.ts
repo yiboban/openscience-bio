@@ -230,6 +230,22 @@ export namespace ProviderTransform {
       })
     }
 
+    if (model.api.npm === "@ai-sdk/deepseek" || model.providerID === "deepseek") {
+      return msgs.map((msg) => {
+        if (msg.role === "assistant" && Array.isArray(msg.content)) {
+          const hasToolCall = msg.content.some((part: any) => part.type === "tool-call")
+          const hasReasoning = msg.content.some((part: any) => part.type === "reasoning")
+          if (hasToolCall && !hasReasoning) {
+            return {
+              ...msg,
+              content: [{ type: "reasoning" as const, text: "Executing requested tool." }, ...msg.content],
+            }
+          }
+        }
+        return msg
+      })
+    }
+
     return msgs
   }
 
